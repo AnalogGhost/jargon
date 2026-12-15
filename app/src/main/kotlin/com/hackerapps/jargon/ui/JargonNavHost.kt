@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,6 +24,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_ABOUT = "about"
@@ -89,12 +91,14 @@ private fun DictionaryPanes(
 ) {
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val entries by viewModel.entries.collectAsState()
-    val openId = navigator.currentDestination?.content
+    // Navigator moves are suspend functions (adaptive 1.1+); UI callbacks launch them here.
+    val scope = rememberCoroutineScope()
+    val openId = navigator.currentDestination?.contentKey
     val twoPane = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded &&
         navigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
 
     val openEntry: (String) -> Unit = { id ->
-        if (id != openId) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id)
+        if (id != openId) scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
     }
 
     val onTermClick: (String) -> Unit = { term ->
@@ -104,12 +108,12 @@ private fun DictionaryPanes(
         } else {
             // No exact entry: search for it instead, back on the list.
             viewModel.onSearchQueryChange(term)
-            if (!twoPane) navigator.navigateTo(ListDetailPaneScaffoldRole.List)
+            if (!twoPane) scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.List) }
         }
     }
 
     BackHandler(navigator.canNavigateBack(BACK_BEHAVIOR)) {
-        navigator.navigateBack(BACK_BEHAVIOR)
+        scope.launch { navigator.navigateBack(BACK_BEHAVIOR) }
     }
 
     ListDetailPaneScaffold(
@@ -137,7 +141,7 @@ private fun DictionaryPanes(
                         onToggleFavorite = { viewModel.toggleFavorite(shown.id) },
                         onTermClick = onTermClick,
                         onBack = if (navigator.canNavigateBack(BACK_BEHAVIOR)) {
-                            { navigator.navigateBack(BACK_BEHAVIOR) }
+                            { scope.launch { navigator.navigateBack(BACK_BEHAVIOR) } }
                         } else {
                             null
                         },
