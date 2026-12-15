@@ -1,8 +1,8 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -15,7 +15,11 @@ val localProps = Properties().apply {
 
 android {
     namespace = "com.hackerapps.jargon"
-    compileSdk = 36
+    // Compose 1.13 / lifecycle 2.11 (composeBom 2026.12) need compileSdk 37.1+. targetSdk
+    // stays 36, so this changes the APIs we compile against, not runtime behavior.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.hackerapps.jargon"
@@ -76,7 +80,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    kotlinOptions { jvmTarget = "21" }
 
     buildFeatures {
         compose = true
@@ -86,6 +89,12 @@ android {
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
+}
+
+// AGP 9 compiles Kotlin itself (built-in Kotlin), so the kotlin-android plugin and
+// android.kotlinOptions are gone; the JVM target is set on the kotlin extension.
+kotlin {
+    compilerOptions { jvmTarget = JvmTarget.JVM_21 }
 }
 
 // AGP embeds a "Dependency metadata" block in the APK signing block by default, feeding
